@@ -26,7 +26,7 @@ llpkg in `go.mod`:
 
 ```
 require (
-    {LibraryName}@{Version}
+    {LibraryName} {Version}
 )
 ```
 
@@ -34,7 +34,7 @@ For example
 
 ```
 require (
-    sqlite@3.48.0
+    sqlite v3.48.0
 )
 ```
 
