@@ -53,3 +53,12 @@ unzip {CacheDir}/{LibraryName}@{Version}/Package.zip
 ...
 edit go.work to replace llpkg.gop.dev/{LibraryName} {Version} => {CacheDir}/{LibraryName}@{Version}
 ```
+
+## merge PR to Release
+
+Release workflow is as follows
+
+```
+tag github.com/goplus/llpkg with {LibraryName}@{Version} and Release
+upload https://github.com/goplus/llpkg/releases/download/{LibraryName}@{Version}/Package.zip
+```
