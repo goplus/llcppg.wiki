@@ -50,7 +50,6 @@ Its workflow is as follows
 list tags of github.com/goplus/llpkg to get latest version of {LibraryName} if {Version} not specified
 wgetIfNoCache https://github.com/goplus/llpkg/releases/download/{LibraryName}@{Version}/Package.zip
 unzip {CacheDir}/{LibraryName}@{Version}/Package.zip
-...
 edit go.work to replace llpkg.gop.dev/{LibraryName} {Version} => {CacheDir}/{LibraryName}@{Version}
 exec {CacheDir}/{LibraryName}@{Version}/.llpkg/{InstallScriptForLibrary}
 ```
