@@ -44,6 +44,12 @@ require (
 llgo get {LibraryName}[@{Version}]
 ```
 
+For example
+
+```
+llgo get sqlite@v3.48.0
+```
+
 Its workflow is as follows
 
 ```
