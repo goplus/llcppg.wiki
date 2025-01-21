@@ -51,6 +51,5 @@ list tags to get latest version if {Version} not specified
 wgetIfNoCache https://github.com/goplus/llpkg/releases/download/{LibraryName}@{Version}/Package.zip
 unzip {CacheDir}/{LibraryName}@{Version}/Package.zip
 ...
-edit go.work to replace {LibraryName} to {CacheDir}/{LibraryName}@{Version}
+edit go.work to replace llpkg.gop.dev/{LibraryName} {Version} => {CacheDir}/{LibraryName}@{Version}
 ```
-
