@@ -52,6 +52,7 @@ wgetIfNoCache https://github.com/goplus/llpkg/releases/download/{LibraryName}@{V
 unzip {CacheDir}/{LibraryName}@{Version}/Package.zip
 ...
 edit go.work to replace llpkg.gop.dev/{LibraryName} {Version} => {CacheDir}/{LibraryName}@{Version}
+exec {CacheDir}/{LibraryName}@{Version}/.llpkg/{InstallScriptForLibrary}
 ```
 
 ## merge PR to release
