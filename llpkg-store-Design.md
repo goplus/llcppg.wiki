@@ -54,7 +54,7 @@ unzip {CacheDir}/{LibraryName}@{Version}/Package.zip
 edit go.work to replace llpkg.gop.dev/{LibraryName} {Version} => {CacheDir}/{LibraryName}@{Version}
 ```
 
-## merge PR to Release
+## merge PR to release
 
 Release workflow is as follows
 
