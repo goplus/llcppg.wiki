@@ -4,14 +4,14 @@
 + {LibraryName}
    |
    +-- {Version}
-        |
-        +-- {NormalGoPkgFiles}
-        |
-        +-- .llpkg
-              |
-              +-- {InstallScriptForLibrary}
-              |
-              +-- {BuildScriptForGoPkgFiles}
+   |     |
+   |     +-- {NormalGoPkgFiles}
+   |
+   +-- .llpkg
+         |
+         +-- {InstallScriptForLibrary}
+         |
+         +-- {BuildScriptForGoPkgFiles}
 ```
 
 ## llpkg Version Management
