@@ -48,7 +48,7 @@ Its workflow is as follows
 
 ```
 list tags to get latest version if {Version} not specified
-wgetIfNoCache https://github.com/goplus/llpkg/releases/download/{LibraryName}@{Version}/Package.zip // or: .../Package.tar.gz
+wgetIfNoCache https://github.com/goplus/llpkg/releases/download/{LibraryName}@{Version}/Package.zip
 unzip {CacheDir}/{LibraryName}@{Version}/Package.zip
 ...
 ```
