@@ -6,6 +6,12 @@
    +-- {Version}
    |     |
    |     +-- {NormalGoPkgFiles}
+   |     |
+   |     +-- .llpkg (optional)
+   |           |
+   |           +-- {InstallScriptForLibrary}
+   |           |
+   |           +-- {BuildScriptForGoPkgFiles}
    |
    +-- .llpkg
          |
@@ -31,3 +37,10 @@ require (
     sqlite@3.48.0
 )
 ```
+
+## llgo get
+
+```
+llgo get {LibraryName}[@{Version}]
+```
+
