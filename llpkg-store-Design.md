@@ -2,16 +2,16 @@
 
 ```
 + {LibraryName}
-|
-+-- {Version}
-      |
-      +-- {NormalGoPkgFiles}
-      |
-      +-- .llpkg
-            |
-            +-- {InstallScriptForLibrary}
-            |
-            +-- {BuildScriptForGoPkgFiles}
+   |
+   +-- {Version}
+        |
+        +-- {NormalGoPkgFiles}
+        |
+        +-- .llpkg
+              |
+              +-- {InstallScriptForLibrary}
+              |
+              +-- {BuildScriptForGoPkgFiles}
 ```
 
 ## llpkg Version Management
