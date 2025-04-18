@@ -38,6 +38,7 @@ main 分支的好处：
 
 另外关于 `<pkg>` 命名：
 
-* 不倾向于和 conan 一致。考虑和该 c package 的原始出处有关。
+* 不倾向于完全和 conan 一致。考虑和该 c package 的原始出处有关。
 * 如果是在 github.com 上的，那么包名取 `<user>/<projname>`（其中 `<projname>` 转为全小写）。
+* 如果不是 github.com 上的，取 conan 名字但是去掉 `lib` 前缀（如有）。
 
