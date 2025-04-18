@@ -21,7 +21,7 @@ all 分支的好处：
 * 直接保留某个 `<pkg>` 的 C 风格版本 `<ver>`
 * 用户可以随时补一个版本，不必关心版本老还是新
 * 用户 import 包的语法：`import "github.com/goplus/llpkg/<pkg>/<ver>"`
-* 支持一个 pr 同时更新很多包，然后打多个 tag（激活 conan 生成多个版本的 release 二进制）。
+* 支持一个 pr 同时更新很多包，然后打多个 tag（激活 conan 生成多个版本的 release 二进制）
 
 而 main 分支是这样的 (和当前保持一致）：
 
