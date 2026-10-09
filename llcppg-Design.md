@@ -72,12 +72,11 @@ C and C++ headers are not ordered in a way that suits Go code generation. Types 
 
 ```
 AST decls ──► [1. preload] ──► [2. load] ──► [3. compile] ──► Package
-                 │               ▲   ▲
-                 │ addLoadUnit   │   │      ▲
-                 └───────────────┘   │      │ addCompileUnit
-                  macro / enum ──────┘      │
-                  (go directly to load)     │
-                                   load queues compile units
+
+  preload    -- addLoadUnit -------> load
+  macro/enum ----------------------> load      (processed directly)
+  load       -- addLoadUnit -------> load      (new units; always run before any compile unit)
+  load       -- addCompileUnit ----> compile
 ```
 
 ### 3.1 Phase one: preload
@@ -152,13 +151,54 @@ func (p *TypeDecl) AliasType(pkg *Package, typ types.Type) *types.Alias
 1. **Declare.** `NewType` registers the name (with its type parameters, for templates) and returns a `TypeDecl`. After this call the type can be referenced by anyone, even though it has no definition yet.
 2. **Define.** Once every relevant name has been declared, `InitType` supplies the underlying type for a class or struct (producing a `*types.Named`), or `AliasType` supplies the target of a typedef (producing a `*types.Alias`).
 
-Applied to the example:
+#### Load units can register more load units
 
-- `size_t` is declared and then defined as an alias.
-- `weak_ptr` and `shared_ptr` are both declared first, each with its type parameter.
-- Then each is defined. While building `shared_ptr`, the `weak_type` typedef can refer to `weak_ptr` because `weak_ptr` already exists as a declared type, whether or not its body has been filled in.
+Declaring a type is always possible, but *defining* it is not: `InitType` and `AliasType` need the thing they point to to exist. A load unit that discovers it cannot finish yet therefore does what it can (declare the name with `NewType`) and registers a **new load unit** with `addLoadUnit` for the remainder:
 
-The rule of thumb: *no type's definition may be built until every type it could mention has at least been declared.* Load enforces this ordering across all registered load units.
+```go
+func (p *pkgCtx) addLoadUnit(f compileFunc)
+```
+
+So `addLoadUnit` is not only called by preload; it is re-entrant, and the load phase keeps running until its queue, including units added while it runs, is empty.
+
+Two ordering rules follow:
+
+- A unit registered during load is appended to the load queue behind the units already waiting, so it naturally runs after the definitions it was waiting for.
+- **Every load unit runs before any compile unit**, no matter which was registered first. A compile unit registered early with `addCompileUnit` still waits until the load queue is completely drained, including load units created later. This guarantees that when compile starts, every type is both declared and defined.
+
+#### Applied to the example
+
+- `size_t` is declared with `NewType` and defined right away with `AliasType`; its target is a builtin type and needs nothing else.
+- `weak_ptr` first appears only as a forward declaration, so at this point there is no implementation to convert.
+- The `shared_ptr` unit runs next. It declares `SharedPtr[_Tp]` and starts converting its members. At `typedef weak_ptr<_Tp> weak_type;` it can only call `NewType` to declare the new type `SharedPtrWeakType[_Tp]`. It cannot call `AliasType` to define it, because the implementation of `weak_ptr` has not appeared yet. So this unit registers a new load unit with `addLoadUnit` whose job is to finish the definition later.
+- The unit for the real `weak_ptr` definition runs and defines it with `InitType`.
+- The re-registered unit now runs, `weak_ptr` is available, and `weak_type` is defined.
+
+The rule of thumb: *declaring a name can happen at any time; defining a type waits until what it refers to is defined, and a unit that has to wait re-queues itself with `addLoadUnit` instead of blocking.*
+
+#### Nested classes become top-level types
+
+Go has no nested types. Whenever C++ nests a class (or a typedef that needs its own Go type) inside another class, the converter hoists it to a package-level type whose name is the outer name followed by the inner name. Type parameters of the enclosing template are carried over.
+
+For the example above:
+
+- `shared_ptr` becomes a generic top-level type:
+
+  ```go
+  type SharedPtr[_Tp any] struct {
+  	// ...
+  }
+  ```
+
+- `weak_type`, nested inside `shared_ptr`, becomes its own top-level type:
+
+  ```go
+  type SharedPtrWeakType[_Tp any] struct {
+  	// ...
+  }
+  ```
+
+This is also why the deferred definition above matters: `SharedPtrWeakType` is a separate Go type that has to be declared and defined on its own, and its definition depends on `weak_ptr`.
 
 #### Why this works
 
@@ -166,7 +206,7 @@ The cycle is broken at the level of names rather than at the level of definition
 
 #### Handing work over to compile
 
-Load does not only build types. Functions and variables are not processed in load at all; when load (or preload) reaches them, they are deferred to the next phase with a second registration call that mirrors `addLoadUnit`:
+Load does not only build types. Functions and variables are not processed in load at all; when load reaches them, they are deferred to the next phase with a second registration call that mirrors `addLoadUnit`:
 
 ```go
 func (p *pkgCtx) addCompileUnit(f compileFunc)
@@ -174,7 +214,7 @@ func (p *pkgCtx) addCompileUnit(f compileFunc)
 
 `addCompileUnit` takes the same `compileFunc` closure shape as `addLoadUnit`, but the closure it receives is run in the compile phase rather than the load phase. This is the mechanism by which load hands off to compile: the phase that owns type construction queues up every function and variable closure, and none of them runs until all load units have finished and every type is declared and defined.
 
-Using a registration queue for both phases keeps the structure symmetric. Each phase is simply "run every unit queued for me", and a phase can enqueue work for the one that follows it.
+Using a registration queue for both phases keeps the structure symmetric. Each phase is simply "run every unit queued for me", and a phase can enqueue work for itself (load re-registering load units) as well as for the one that follows it. The compile phase starts only when the load queue is empty.
 
 ### 3.3 Phase three: compile
 
@@ -207,7 +247,7 @@ This keeps bindings composable: a library built on top of another one shares the
 | Stage | Input | Output |
 |-------|-------|--------|
 | preload | Decl AST | Prototype info, overload counts, load units queued via `addLoadUnit`; macros and enums sent straight to load |
-| load | Queued load units, macros, enums | Declared and defined Go types (`NewType`, then `InitType` / `AliasType`); function and variable work queued via `addCompileUnit` |
+| load | Queued load units, macros, enums | Declared and defined Go types (`NewType`, then `InitType` / `AliasType`), with nested classes hoisted to top-level types; units that must wait re-register via `addLoadUnit`; function and variable work queued via `addCompileUnit` |
 | compile | Compile units queued via `addCompileUnit` (function and variable decls) | Go functions and variables in `gogen.Package`, entries in `Wrap` |
 | finish | Completed context | `Package{ Package, Wrap, Public }` |
 
@@ -216,5 +256,8 @@ This keeps bindings composable: a library built on top of another one shares the
 - **Phases instead of source order.** C/C++ headers are authored for a compiler that tolerates forward declarations; Go generation needs a stricter dependency picture. Separate phases make that picture explicit.
 - **Deferred closures (`addLoadUnit`).** Registering work instead of doing it immediately keeps preload simple and lets load and compile control ordering.
 - **Declare-then-define types.** This mirrors how both C++ and Go treat named types, and it makes cyclic references a non-issue.
+- **Re-entrant load units.** A unit that cannot finish a definition yet declares the name and re-queues the rest instead of blocking, so no ordering of declarations in the header can deadlock the converter.
+- **Load strictly before compile.** Because all load units, including ones created during load, finish before any compile unit runs, compile never observes a half-defined type.
+- **Flattened nesting.** Go has no nested types, so nested C++ classes become top-level generic types named by concatenating the outer and inner names.
 - **Functions and variables last.** Nothing depends on them, so they cannot participate in cycles and can be processed with all type information available.
 - **Public table as a first-class output.** Treating symbol mapping as part of the result, not a side effect, is what makes multi-library conversion reliable.
