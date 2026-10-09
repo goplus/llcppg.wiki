@@ -190,15 +190,13 @@ For the example above:
   }
   ```
 
-- `weak_type`, nested inside `shared_ptr`, becomes its own top-level type:
+- `weak_type`, nested inside `shared_ptr`, becomes its own top-level generic type alias:
 
   ```go
-  type SharedPtrWeakType[_Tp any] struct {
-  	// ...
-  }
+  type SharedPtrWeakType[_Tp any] = WeakPtr[_Tp]
   ```
 
-This is also why the deferred definition above matters: `SharedPtrWeakType` is a separate Go type that has to be declared and defined on its own, and its definition depends on `weak_ptr`.
+This is also why the deferred definition above matters: `SharedPtrWeakType` is a separate Go type that has to be declared with `NewType` and then defined on its own with `AliasType`, and its target, `WeakPtr[_Tp]`, depends on `weak_ptr` being defined.
 
 #### Why this works
 
