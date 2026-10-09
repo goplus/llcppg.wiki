@@ -73,9 +73,11 @@ C and C++ headers are not ordered in a way that suits Go code generation. Types 
 ```
 AST decls ──► [1. preload] ──► [2. load] ──► [3. compile] ──► Package
                  │               ▲   ▲
-                 │ addLoadUnit   │   │
-                 └───────────────┘   │
-                  macro / enum ──────┘ (go directly to load)
+                 │ addLoadUnit   │   │      ▲
+                 └───────────────┘   │      │ addCompileUnit
+                  macro / enum ──────┘      │
+                  (go directly to load)     │
+                                   load queues compile units
 ```
 
 ### 3.1 Phase one: preload
@@ -162,9 +164,21 @@ The rule of thumb: *no type's definition may be built until every type it could 
 
 The cycle is broken at the level of names rather than at the level of definitions. Go itself allows recursive and mutually recursive named types, and `gogen`'s declare-then-define API exposes exactly that capability, so the converter does not have to invent a workaround or reorder the C++ source.
 
+#### Handing work over to compile
+
+Load does not only build types. Functions and variables are not processed in load at all; when load (or preload) reaches them, they are deferred to the next phase with a second registration call that mirrors `addLoadUnit`:
+
+```go
+func (p *pkgCtx) addCompileUnit(f compileFunc)
+```
+
+`addCompileUnit` takes the same `compileFunc` closure shape as `addLoadUnit`, but the closure it receives is run in the compile phase rather than the load phase. This is the mechanism by which load hands off to compile: the phase that owns type construction queues up every function and variable closure, and none of them runs until all load units have finished and every type is declared and defined.
+
+Using a registration queue for both phases keeps the structure symmetric. Each phase is simply "run every unit queued for me", and a phase can enqueue work for the one that follows it.
+
 ### 3.3 Phase three: compile
 
-Compile handles functions and variables. These share one useful property: **no other declaration can refer to them in a way that affects type construction.** A function's signature depends on types, but no type depends on a function or a global variable. This means they can be processed last, after every type is complete, and no cyclic problems arise.
+Compile runs the units registered through `addCompileUnit` during the earlier phases. These are the functions and variables. They share one useful property: **no other declaration can refer to them in a way that affects type construction.** A function's signature depends on types, but no type depends on a function or a global variable. This means they can be processed last, after every type is complete, and no cyclic problems arise.
 
 In this phase `cl`:
 
@@ -193,8 +207,8 @@ This keeps bindings composable: a library built on top of another one shares the
 | Stage | Input | Output |
 |-------|-------|--------|
 | preload | Decl AST | Prototype info, overload counts, load units queued via `addLoadUnit`; macros and enums sent straight to load |
-| load | Queued load units, macros, enums | Declared and defined Go types (`NewType`, then `InitType` / `AliasType`) |
-| compile | Function and variable decls | Go functions and variables in `gogen.Package`, entries in `Wrap` |
+| load | Queued load units, macros, enums | Declared and defined Go types (`NewType`, then `InitType` / `AliasType`); function and variable work queued via `addCompileUnit` |
+| compile | Compile units queued via `addCompileUnit` (function and variable decls) | Go functions and variables in `gogen.Package`, entries in `Wrap` |
 | finish | Completed context | `Package{ Package, Wrap, Public }` |
 
 ## 7. Design rationale
